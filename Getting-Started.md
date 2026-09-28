@@ -22,21 +22,37 @@ If you are cloning this repository for the first time (or setting up a new machi
    cd barkandambrosiagallery
    ```
 
-2. **Build the environment**
+2. **Create the `.env` file**
 
-   This builds the Docker container and installs all Python (Pixi) and JavaScript (npm) dependencies.
+   Docker Compose will not start without a `.env` file in the project root. For local development it only needs debug mode turned on. Without it, pages fail with `Missing staticfiles manifest entry`.
+   ```
+   DJANGO_DEBUG=True
+   ```
+
+3. **Build the environment**
+
+   This builds the Docker container and installs the Python (Pixi) dependencies.
    ```bash
    docker compose build
    ```
 
-3. **Initialize the database**
+4. **Install JavaScript dependencies**
 
-   Run the migrations to create the database schema.
+   The Docker build does not install the npm packages that Tailwind needs. This puts them in `node_modules/` in your project folder.
    ```bash
+   docker compose run --rm web pixi run install-js
+   ```
+
+5. **Initialize the database**
+
+   Start the database and enable the `pg_trgm` extension (the migrations add trigram indexes and fail without it). Then run the migrations to create the database schema.
+   ```bash
+   docker compose up -d --wait db
+   docker compose exec db psql -U beetles_user -d beetles_db -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
    docker compose run --rm web pixi run migrate
    ```
 
-4. **Create an admin user**
+6. **Create an admin user**
 
    You need this to access the upload tools and admin panel.
    ```bash
@@ -53,7 +69,7 @@ docker compose up -d
 ```
 
 - **View the site:** http://localhost:8000
-- **Stop the site:** Press `Ctrl+C` in the terminal (or `docker compose down`).
+- **Stop the site:** `docker compose down` (your database and uploads stay in Docker volumes).
 
 ### Step B: Editing code (Python & HTML)
 
@@ -63,12 +79,13 @@ docker compose up -d
 
 Because we use Tailwind, changing classes in HTML (e.g. `text-red-500` to `text-blue-500`) requires recompiling the CSS file.
 
-1. Open a **new terminal** window (keep `docker compose up` running in the first one).
+1. Open a **new terminal** window.
 2. Run the CSS watcher:
    ```bash
-   docker compose run --rm web pixi run build-css
+   docker compose run --rm web pixi run watch-css
    ```
-   This runs in "watch mode" (it stays open). As you save HTML or JS files, it regenerates `style.css` instantly.
+   This runs in "watch mode" (it stays open — press `Ctrl+C` to stop it). As you save HTML or JS files, it regenerates `style.css` instantly.
+3. For a one-time rebuild without watching, use `pixi run build-css` instead of `pixi run watch-css`.
 
 ### Step D: Modifying the database (models)
 
@@ -86,7 +103,7 @@ If you edit `models.py` (e.g. adding a new field to `Beetles`), you must update 
 ### Step E: Adding new dependencies
 
 - **Python:** add the package to `pixi.toml` under `[dependencies]`, run `pixi install` locally (if you have Pixi) to update `pixi.lock`, then `docker compose build` to rebuild the container.
-- **JavaScript:** edit `package.json`, then `docker compose build` to update.
+- **JavaScript:** edit `package.json`, then `docker compose run --rm web pixi run install-js` to update `node_modules/` and `package-lock.json`.
 
 ## 4. Running the Tests
 
@@ -99,14 +116,16 @@ docker compose run --rm web pixi run python manage.py test beetlesgallery --noin
 | Goal | Command |
 | --- | --- |
 | **Start site** | `docker compose up` |
-| **Watch CSS** | `docker compose run --rm web pixi run build-css` |
+| **Stop site** | `docker compose down` |
+| **Watch CSS** | `docker compose run --rm web pixi run watch-css` |
+| **Rebuild CSS (once)** | `docker compose run --rm web pixi run build-css` |
+| **Install JS dependencies** | `docker compose run --rm web pixi run install-js` |
 | **Apply DB changes** | `docker compose run --rm web pixi run migrate` |
 | **Create migration** | `docker compose run --rm web pixi run python manage.py makemigrations` |
 | **Create admin (locally)** | `docker compose run --rm web pixi run python manage.py createsuperuser` |
 | **Create admin (server)** | `docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -it web pixi run python manage.py createsuperuser` |
 | **Rebuild container** | `docker compose build` |
 | **Run arbitrary command** | `docker compose run --rm web pixi run python manage.py <command>` |
-| **Rebuild CSS** | `docker compose run --rm web pixi run npx tailwindcss -i ./beetlesgallery/static/css/input.css -o ./beetlesgallery/static/css/style.css --watch` |
 | **Rebuild taxonomy tree** | `docker compose run --rm web pixi run python manage.py build_taxonomy_tree` |
 | **Run tests** | `docker compose run --rm web pixi run python manage.py test beetlesgallery --noinput` |
 
