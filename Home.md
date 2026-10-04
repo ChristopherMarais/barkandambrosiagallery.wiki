@@ -1,15 +1,25 @@
-# Bark and Ambrosia Beetle Gallery — Developer Wiki
+# Bark and Ambrosia Beetle Gallery: Developer Wiki
 
-A web platform for storing, browsing, and managing large datasets of annotated images for Bark and Ambrosia Beetles.
-
-This wiki is where the day-to-day developer docs live. Keep the [README](https://github.com/ChristopherMarais/barkandambrosiagallery#readme) itself short — a project summary and a pointer here.
+[barkandambrosiagallery.org](https://barkandambrosiagallery.org) is a web platform for storing, browsing,
+annotating and identifying images of bark and ambrosia beetles. It also has a pathogen-interactions database and the
+Beetle ID Game. It is a Django site with Postgres, Redis and Celery, run with Docker Compose.
 
 ## Pages
 
-- **[Getting Started](Getting-Started)** — prerequisites, first-time setup, the daily dev loop (running the server, editing CSS, changing models, adding dependencies), and a command cheat sheet.
-- **[Git Workflow](Git-Workflow)** — how we branch, commit, and open PRs.
-- **[Deployment](Deployment)** — connecting to the production server, viewing logs, restarting the app, and how dev vs. prod differ.
+| Page | Read it when |
+|---|---|
+| **[Contributing](Contributing)** | Before your first change: what a good contribution looks like, from issue to merged PR. |
+| **[Getting Started](Getting-Started)** | Setting up your computer and running the site locally. |
+| **[Code Map](Code-Map)** | Looking for where something lives. |
+| **[Testing](Testing)** | Running and writing tests, and what CI checks. |
+| **[Git Workflow](Git-Workflow)** | Branching, commits, pull requests, migrations. |
+| **[Staging](Staging)** | Trying `main` on the server before a release. |
+| **[Deployment](Deployment)** | How releases reach production, and server maintenance (owner only). |
 
-## New to the project?
+## The short version
 
-Start with [Getting Started](Getting-Started) to get the app running locally, then read [Git Workflow](Git-Workflow) before you make your first change.
+1. Pick or open an issue.
+2. Branch off `main`, make **one** focused change, and add tests for it.
+3. Run the tests and open a pull request.
+4. The owner reviews and merges.
+5. Merged work shows up on the staging site; production only changes when the owner publishes a release.

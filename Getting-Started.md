@@ -2,7 +2,7 @@
 
 This guide covers how to set up the project, run it locally, and make changes (Python, HTML, CSS).
 
-See [Git Workflow](Git-Workflow) for how to share your changes, and [Deployment](Deployment) for the production server.
+See [Git Workflow](Git-Workflow) for how to share your changes, and [Code Map](Code-Map) to find your way around the code.
 
 ## 1. Prerequisites
 
@@ -69,6 +69,8 @@ docker compose up -d
 ```
 
 - **View the site:** http://localhost:8000
+- **Read the emails it sends:** http://localhost:8025. Mailpit, from `docker-compose.override.yml`, catches every email
+  locally (sign-up confirmations, approvals, password resets), so nothing is sent for real.
 - **Stop the site:** `docker compose down` (your database and uploads stay in Docker volumes).
 
 ### Step B: Editing code (Python & HTML)
@@ -111,6 +113,8 @@ If you edit `models.py` (e.g. adding a new field to `Beetles`), you must update 
 docker compose run --rm web pixi run python manage.py test beetlesgallery --noinput
 ```
 
+More on running and writing tests in [Testing](Testing).
+
 ## 5. Cheat Sheet (Commands)
 
 | Goal | Command |
@@ -123,10 +127,8 @@ docker compose run --rm web pixi run python manage.py test beetlesgallery --noin
 | **Apply DB changes** | `docker compose run --rm web pixi run migrate` |
 | **Create migration** | `docker compose run --rm web pixi run python manage.py makemigrations` |
 | **Create admin (locally)** | `docker compose run --rm web pixi run python manage.py createsuperuser` |
-| **Create admin (server)** | `docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -it web pixi run python manage.py createsuperuser` |
 | **Rebuild container** | `docker compose build` |
 | **Run arbitrary command** | `docker compose run --rm web pixi run python manage.py <command>` |
-| **Rebuild taxonomy tree** | `docker compose run --rm web pixi run python manage.py build_taxonomy_tree` |
 | **Run tests** | `docker compose run --rm web pixi run python manage.py test beetlesgallery --noinput` |
 
-Next: [Git Workflow](Git-Workflow) for how to share your changes.
+Next: read [Contributing](Contributing), then [Git Workflow](Git-Workflow) for how to share your changes.

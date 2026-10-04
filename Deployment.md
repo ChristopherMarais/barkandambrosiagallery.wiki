@@ -1,96 +1,70 @@
-# Server & Deployment Guide (Contabo)
+# Deployment (owner only)
 
-## 1. Connecting to the Server
+Production runs on a Contabo server with Docker Compose, behind Cloudflare. **Only the owner deploys, and only the owner
+works on the server.** Contributors never need server access: merged work is visible on [Staging](Staging).
 
-We use SSH (Secure Shell) to connect to the remote Contabo server.
+## How a release reaches production
 
-- **Host IP:** ask the team for the IP address
-- **User:** `root`
-- **Project location:** `/root/barkandambrosiagallery`
-- **Data location (persistent):** `/root/barkandambrosia_data`
+1. The owner merges pull requests into `main`. Each merge updates staging, not production.
+2. When staging looks right, the owner **publishes a GitHub release** (for example `v2.2.0`). That starts the
+   *Deploy App* workflow (`.github/workflows/deploy.yml`). It can also be started by hand from *Actions*.
+3. The workflow connects over SSH to `/opt/barkandambrosiagallery` and does these steps in order:
+   1. It pulls `main` and builds new images. The live site keeps running on the old version meanwhile.
+   2. It checks settings and the database connection in a throw-away container (`check --deploy`,
+      `migrate --plan`).
+   3. It builds CSS and static files, runs migrations, and loads the published interactions dataset. The last step
+      only adds missing rows.
+   4. It switches the web container and the workers to the new version.
+   5. It runs a health check: the public home page must answer 200 within two minutes. If it doesn't, the previous
+      version is put back and the job fails.
 
-### How to connect
+Any failing step stops the deploy before the live site changes.
 
-Open your terminal (Mac/Linux) or PowerShell (Windows) and run:
+After a release with new settings or one-off steps, the PR description says what to run. `scripts/post_deploy_setup.sh`
+covers email and the interactions dataset
+([`docs/production_setup.md`](https://github.com/ChristopherMarais/barkandambrosiagallery/blob/main/docs/production_setup.md)).
 
-```bash
-ssh root@<server-ip>
-```
+## The server
 
-If you set up an SSH key, this logs you in automatically. Otherwise, enter the root password.
+| | Path |
+|---|---|
+| Code and settings (`.env.prod`, never committed) | `/opt/barkandambrosiagallery` |
+| Database files | `/opt/barkandambrosia_data/postgres` |
+| Images and other uploads (served at `/media/`) | `/opt/barkandambrosia_data/media` |
+| Database dumps for backups | `/opt/barkandambrosia_data/db_backup` |
+| Staging | `/opt/barkandambrosia_staging` |
 
-## 2. Debugging & Maintenance
-
-Once logged in, navigate to the project folder:
-
-```bash
-cd /root/barkandambrosiagallery
-```
-
-### Viewing logs (the most important command)
-
-If the website crashes (Error 500/502), check the logs to see the Python traceback.
-
-```bash
-# View web logs (scrolling real-time)
-docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f web
-
-# View database logs
-docker compose -f docker-compose.yml -f docker-compose.prod.yml logs -f db
-```
-
-Press `Ctrl+C` to exit the log view.
-
-### Restarting the server
-
-If something is stuck or you changed `.env.prod`:
+Always name both compose files on the server. Otherwise Docker would also load the local-only override (Mailpit):
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml restart
+cd /opt/barkandambrosiagallery
+P="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+
+$P ps                                   # what is running
+$P logs -f --tail=200 web               # web log (Ctrl+C to leave)
+$P logs -f --tail=200 worker-heavy      # CSV uploads, updates and downloads
+$P restart web worker worker-heavy      # after editing .env.prod
+$P exec web pixi run python manage.py createsuperuser
 ```
 
-### Entering a container
+Services:
+- `web`: gunicorn, on port 80 behind Cloudflare;
+- `db`: Postgres 15;
+- `redis`;
+- `worker`: quick jobs such as game re-scoring;
+- `worker-heavy`: uploads and downloads, one at a time, at low priority.
 
-If you need to run `manage.py` commands manually (like creating a superuser):
+## Scheduled workflows
 
-```bash
-# Run a temporary container to execute a command
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm web pixi run python manage.py <COMMAND>
+They all run against the server:
+- **Dropbox Backup** (`backup.yaml`): dumps the database to `db_backup/`, then copies the data folder to Dropbox.
+  On the 1st of the month it copies everything; on other days it skips the images.
+- **Access reminders** and **game scores**: run their management commands in the web container.
 
-# Example: create a superuser
-docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm web pixi run python manage.py createsuperuser
-```
+## Rules
 
-## 3. Development vs. Production
-
-We use a "two-file strategy" for Docker:
-
-1. `docker-compose.yml` — the base / development config.
-2. `docker-compose.prod.yml` — the production override.
-
-| Feature | Development (local laptop) | Production (Contabo server) |
-| --- | --- | --- |
-| **Command** | `docker compose up` | `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d` |
-| **Code updates** | Hot-reloading: code is mounted (`.:/app`); changes appear instantly. | Static build: code is copied into the image; you must rebuild to see changes. |
-| **Debug mode** | `True` — shows detailed error pages. | `False` — shows a generic "Server Error (500)" for security. |
-| **Database** | Uses `devpass`; data is stored in a Docker volume (hidden). | Uses the secure password from `.env.prod`; data is stored in `/root/barkandambrosia_data`. |
-| **Static files** | Served by Django (slow, dev only). | Served by WhiteNoise/Gunicorn (optimized). |
-| **Ports** | `8000` and `5432` (DB) are open. | Only `8000` is open; the database port `5432` is closed for security. |
-
-### How the files work together
-
-- **On your laptop:** Docker reads `docker-compose.yml` and ignores the prod file. It sees variables like `${POSTGRES_PASSWORD:-devpass}` and defaults to `devpass` because there's no `.env.prod`.
-- **On Contabo:** we explicitly tell Docker to use both files (`-f ... -f ...`). `docker-compose.prod.yml` overrides settings in the base file (like volume locations and commands). `.env` is symlinked to `.env.prod` so Docker automatically fills in the secure passwords.
-
-## 4. Deployment Workflow (GitHub Actions)
-
-You do **not** need to manually update the server code.
-
-1. Merge a PR into `main` (see [Git Workflow](Git-Workflow) — nobody pushes to `main` directly).
-2. GitHub Actions automatically:
-   - Logs into Contabo.
-   - Pulls the new code.
-   - Rebuilds the Docker images.
-   - Restarts the containers using the production config.
-
-Because merging to `main` deploys straight to production, make sure your change is tested (see [Getting Started](Getting-Started#4-running-the-tests)) and reviewed before merging.
+- **Never** run `docker compose down -v`, delete the data folders, or run `flush`, `reset_db` or
+  `migrate_taxonomy_to_db` against production unless that is exactly what you intend. `migrate_taxonomy_to_db`
+  reloads the taxonomy, and admins run it by hand.
+- **Never** run `git clean -fdx` in `/opt/barkandambrosiagallery`: it would delete `.env.prod`.
+- **Never** print or paste secrets. To check that two copies match, compare `md5sum` fingerprints.
