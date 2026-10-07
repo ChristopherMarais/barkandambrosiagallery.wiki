@@ -15,6 +15,8 @@ Beetle ID Game. It is a Django site with Postgres, Redis and Celery, run with Do
 | **[Git Workflow](Git-Workflow)** | Branching, commits, pull requests, migrations. |
 | **[Staging](Staging)** | Trying `main` on the server before a release. |
 | **[Deployment](Deployment)** | How releases reach production, and server maintenance (owner only). |
+| **[Design Principles](Design-Principles)** | Before touching UI/UX: the ten house principles, and where they live in the code. |
+| **[UI Audit](UI-Audit)** | The itemised list of 184 polish items the design principles produced, by page. |
 
 ## The short version
 
